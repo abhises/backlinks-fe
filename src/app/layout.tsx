@@ -23,6 +23,15 @@ export default async function RootLayout({
   return (
     <html lang={initialLocale} data-theme="dark" suppressHydrationWarning>
       <head>
+        {/* Google tag (GTM-NX9SNVXR) — Google Ads conversion measurement */}
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NX9SNVXR"></script>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `

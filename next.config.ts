@@ -2,16 +2,16 @@ import type { NextConfig } from "next";
 
 const cspHeader = `
   default-src 'self';
-  script-src 'self' 'unsafe-eval' 'unsafe-inline' https://apis.google.com https://accounts.google.com;
+  script-src 'self' 'unsafe-eval' 'unsafe-inline' https://apis.google.com https://accounts.google.com https://www.googletagmanager.com https://*.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://*.google-analytics.com;
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com;
   img-src 'self' blob: data: https: http://localhost:4000;
   font-src 'self' data: https://fonts.gstatic.com;
-  frame-src 'self' https://accounts.google.com https://www.youtube-nocookie.com https://www.youtube.com;
+  frame-src 'self' https://accounts.google.com https://www.youtube-nocookie.com https://www.youtube.com https://www.googletagmanager.com https://td.doubleclick.net https://bid.g.doubleclick.net;
   object-src 'none';
   base-uri 'self';
   form-action 'self';
   frame-ancestors 'none';
-  connect-src 'self' http://localhost:4000 https://api.serpsupport.com wss://api.serpsupport.com ws://localhost:4000 https://oauth2.googleapis.com;
+  connect-src 'self' http://localhost:4000 https://api.serpsupport.com wss://api.serpsupport.com ws://localhost:4000 https://oauth2.googleapis.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://www.google.com https://pagead2.googlesyndication.com;
 `.replace(/\s{2,}/g, ' ').trim();
 
 const nextConfig: NextConfig = {
