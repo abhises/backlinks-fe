@@ -164,6 +164,20 @@ const metadataMap: Record<string, Record<Locale, LocalizedMetadataConfig>> = {
       description: 'Stel uw websiteprofiel en SEO-statistieken in om direct backlinks te vinden en uit te wisselen.',
     },
   },
+  '/start-trial': {
+    en: {
+      title: 'Start your free trial | SERPsupport',
+      description: 'Add a card to start your SERPsupport free trial. You are not charged until the trial ends.',
+    },
+    fi: {
+      title: 'Aloita ilmainen kokeilu | SERPsupport',
+      description: 'Lisää kortti aloittaaksesi SERPsupportin ilmaisen kokeilun. Veloitus tehdään vasta kokeilun päätyttyä.',
+    },
+    nl: {
+      title: 'Start uw gratis proefperiode | SERPsupport',
+      description: 'Voeg een kaart toe om uw gratis SERPsupport-proefperiode te starten. Er wordt pas afgeschreven als de proefperiode afloopt.',
+    },
+  },
   '/reset-password': {
     en: {
       title: 'Reset Password | SERPsupport',

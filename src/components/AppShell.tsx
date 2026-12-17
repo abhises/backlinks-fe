@@ -100,8 +100,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeToast, setActiveToast] = useState<{ id: string, title: string, body: string } | null>(null);
-  const [billingStatus, setBillingStatus] = useState<{ hasAccess: boolean; isTrialActive: boolean; trialDaysLeft: number; subscriptionStatus: string; isSubscribed: boolean; platformMode?: 'BETA' | 'PAID' } | null>(null);
-  const isPro = !!billingStatus?.isSubscribed;
+  const [billingStatus, setBillingStatus] = useState<{ needsCard?: boolean; hasAccess: boolean; isTrialActive: boolean; trialDaysLeft: number; subscriptionStatus: string; isSubscribed: boolean; isCardTrial?: boolean; platformMode?: 'BETA' | 'PAID' } | null>(null);
+  // In the Stripe free trial the user is subscribed but shows as TRIAL.
+  const isPro = !!billingStatus?.isSubscribed && !billingStatus?.isCardTrial;
   const isBetaMode = billingStatus?.platformMode === 'BETA';
   const nav = NAV.filter(item => item.href !== '/billing' || !isBetaMode);
   const signupToastShownRef = useRef(false);
@@ -145,7 +146,10 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     if (!user || user.role === 'ADMIN') return;
     api.get('/api/billing/status').then(res => {
       setBillingStatus(res.data);
-      if (!res.data.hasAccess && pathname !== '/settings') {
+      // Signed up but no card yet: back to the free-trial step.
+      if (res.data.needsCard) {
+        router.replace('/start-trial');
+      } else if (!res.data.hasAccess && pathname !== '/settings') {
         router.replace('/settings#billing');
       }
     }).catch(() => {});
@@ -687,7 +691,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
 
         {/* Content Wrapper */}
         <div style={{ flex: 1, overflowY: 'auto', position: 'relative', display: 'flex', flexDirection: 'column' }}>
-          {!isBetaMode && billingStatus?.isTrialActive && pathname !== '/settings' && (
+          {!isBetaMode && billingStatus?.isTrialActive && !billingStatus?.isCardTrial && pathname !== '/settings' && (
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
               background: 'var(--bg-hover)', borderBottom: '1px solid var(--border)',

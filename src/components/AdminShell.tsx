@@ -7,7 +7,7 @@ import { io } from 'socket.io-client';
 import api from '@/lib/api';
 import {
   Shield, LayoutDashboard, Settings, Bell,
-  LogOut, Sun, Moon, Palette, Menu, X, Globe, Link2, CreditCard, LifeBuoy, MessageSquare, Newspaper
+  LogOut, Sun, Moon, Palette, Menu, X, Globe, Link2, CreditCard, LifeBuoy, MessageSquare, Newspaper, Receipt
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -15,6 +15,7 @@ const NAV = [
   { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard', key: 'admin.dashboard' },
   { href: '/admin/users', icon: Shield, label: 'Users', key: 'admin.users' },
   { href: '/admin/subscriptions', icon: CreditCard, label: 'Subscriptions', key: 'admin.subscriptions' },
+  { href: '/admin/transactions', icon: Receipt, label: 'Transactions', key: 'admin.transactions' },
   { href: '/admin/backlinks', icon: Globe, label: 'Backlinks', key: 'admin.backlinks' },
   { href: '/admin/notifications', icon: Bell, label: 'Notifications', key: 'admin.notifications' },
   { href: '/admin/tickets', icon: LifeBuoy, label: 'Tickets', key: 'admin.tickets' },

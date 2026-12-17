@@ -84,6 +84,9 @@ export default function SettingsPage() {
     renewalDate: string | null;
     daysUntilRenewal: number;
     cancelAtPeriodEnd: boolean;
+    needsCard?: boolean;
+    isCardTrial?: boolean;
+    trialDays?: number;
     platformMode?: 'BETA' | 'PAID';
   };
   const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
@@ -447,12 +450,18 @@ export default function SettingsPage() {
               </div>
 
               <p style={{ marginTop: 16, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                {billingStatus?.isSubscribed
+                {billingStatus?.isSubscribed && billingStatus.isCardTrial
+                  ? (billingStatus.cancelAtPeriodEnd
+                    ? t('billing.trialCancelsIn').replace('{n}', String(billingStatus.daysUntilRenewal))
+                    : t('billing.firstChargeIn').replace('{n}', String(billingStatus.daysUntilRenewal)))
+                  : billingStatus?.isSubscribed
                   ? (billingStatus.cancelAtPeriodEnd
                     ? t('billing.cancelsIn').replace('{n}', String(billingStatus.daysUntilRenewal))
                     : t('billing.renewsIn').replace('{n}', String(billingStatus.daysUntilRenewal)))
                   : billingStatus?.isTrialActive
                   ? t('billing.trialActive').replace('{n}', String(billingStatus.trialDaysLeft))
+                  : billingStatus?.needsCard
+                  ? t('billing.needsCardTitle').replace('{n}', String(billingStatus.trialDays ?? 7))
                   : billingStatus
                   ? t('billing.trialExpired')
                   : ' '}
@@ -473,7 +482,7 @@ export default function SettingsPage() {
               </p>
               {!billingStatus?.isSubscribed && (
                 <p style={{ marginTop: 8, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                  {t('billing.upgradePrompt')}
+                  {billingStatus?.needsCard ? t('billing.needsCardDesc') : t('billing.upgradePrompt')}
                 </p>
               )}
 
@@ -495,7 +504,7 @@ export default function SettingsPage() {
                   style={{ marginTop: 20, display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   {billingActionLoading ? <Loader2 size={14} className="animate-spin" /> : null}
-                  {t('billing.subscribeBtn')}
+                  {billingStatus?.needsCard ? t('billing.startTrialBtn') : t('billing.subscribeBtn')}
                 </button>
               )}
 

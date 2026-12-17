@@ -15,6 +15,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         '/settings',
         '/billing',
         '/onboarding',
+        '/start-trial',
         '/reset-password',
       ],
     },

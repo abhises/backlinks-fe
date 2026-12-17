@@ -40,6 +40,16 @@ export default function AuthPage() {
   const { t } = useLanguage();
   const router = useRouter();
 
+  // Where to send a non-admin after login: new users who haven't added a card
+  // yet go to the free-trial step first (it skips itself in beta mode).
+  const routeAfterAuth = async (ws: any) => {
+    try {
+      const res = await api.get('/api/billing/status');
+      if (res.data.needsCard) { router.replace('/start-trial'); return; }
+    } catch { /* fall through to the app; AppShell re-checks access */ }
+    router.replace(ws ? '/inbox' : '/onboarding');
+  };
+
   useEffect(() => {
     api.get('/api/platform-mode').then(res => setPlatformMode(res.data.platformMode)).catch(() => {});
   }, []);
@@ -85,7 +95,7 @@ export default function AuthPage() {
         if (loggedInUser?.role === 'ADMIN') {
           router.replace('/admin/dashboard');
         } else {
-          router.replace(ws ? '/inbox' : '/onboarding');
+          await routeAfterAuth(ws);
         }
       } catch (err: any) {
         if (err?.response?.status === 403 && err?.response?.data?.targetDomain) {
@@ -136,12 +146,13 @@ export default function AuthPage() {
         if (loggedInUser?.role === 'ADMIN') {
           router.replace('/admin/dashboard');
         } else {
-          router.replace(ws ? '/inbox' : '/onboarding');
+          await routeAfterAuth(ws);
         }
       } else {
         await register(email, password);
         setRedirecting(true);
-        router.replace('/onboarding');
+        // Card first: the free trial starts when they add one in Stripe.
+        router.replace('/start-trial');
       }
     } catch (err: any) {
       if (err?.response?.status === 403 && err?.response?.data?.targetDomain) {

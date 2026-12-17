@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { Link2, Globe, Loader2 } from 'lucide-react';
@@ -14,6 +14,14 @@ export default function OnboardingPage() {
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // The free trial (card in Stripe) comes before setting up the website.
+  useEffect(() => {
+    if (!user || user.role === 'ADMIN') return;
+    api.get('/api/billing/status')
+      .then(res => { if (res.data.needsCard) router.replace('/start-trial'); })
+      .catch(() => {});
+  }, [user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
