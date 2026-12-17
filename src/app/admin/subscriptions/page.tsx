@@ -13,6 +13,8 @@ type Subscription = {
   trialEndsAt: string | null;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  isFreeAccess?: boolean;
+  freeAccessUntil?: string | null;
   workspace: { domain: string; websiteName: string } | null;
   lastPayment: {
     amount: number;
@@ -169,6 +171,11 @@ export default function AdminSubscriptions() {
                         <span style={{ padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 600, background: style.bg, color: style.color }}>
                           {statusLabel(s.subscriptionStatus)}
                         </span>
+                        {s.isFreeAccess && (
+                          <span title={s.freeAccessUntil ? new Date(s.freeAccessUntil).toLocaleDateString() : undefined} style={{ marginLeft: 6, padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 600, background: 'rgba(168, 85, 247, 0.12)', color: '#a855f7', whiteSpace: 'nowrap' }}>
+                            {t('adminUsers.planFree')}
+                          </span>
+                        )}
                       </td>
                       <td style={{ padding: '16px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
                         {s.trialEndsAt ? new Date(s.trialEndsAt).toLocaleDateString() : '—'}

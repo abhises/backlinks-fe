@@ -100,9 +100,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeToast, setActiveToast] = useState<{ id: string, title: string, body: string } | null>(null);
-  const [billingStatus, setBillingStatus] = useState<{ needsCard?: boolean; hasAccess: boolean; isTrialActive: boolean; trialDaysLeft: number; subscriptionStatus: string; isSubscribed: boolean; isCardTrial?: boolean; platformMode?: 'BETA' | 'PAID' } | null>(null);
+  const [billingStatus, setBillingStatus] = useState<{ needsCard?: boolean; hasAccess: boolean; isTrialActive: boolean; trialDaysLeft: number; subscriptionStatus: string; isSubscribed: boolean; isCardTrial?: boolean; isFreeAccess?: boolean; platformMode?: 'BETA' | 'PAID' } | null>(null);
   // In the Stripe free trial the user is subscribed but shows as TRIAL.
-  const isPro = !!billingStatus?.isSubscribed && !billingStatus?.isCardTrial;
+  const isPro = (!!billingStatus?.isSubscribed && !billingStatus?.isCardTrial) || !!billingStatus?.isFreeAccess;
   const isBetaMode = billingStatus?.platformMode === 'BETA';
   const nav = NAV.filter(item => item.href !== '/billing' || !isBetaMode);
   const signupToastShownRef = useRef(false);

@@ -86,6 +86,9 @@ export default function SettingsPage() {
     cancelAtPeriodEnd: boolean;
     needsCard?: boolean;
     isCardTrial?: boolean;
+    isFreeAccess?: boolean;
+    freeAccessUntil?: string | null;
+    freeAccessDaysLeft?: number | null;
     trialDays?: number;
     platformMode?: 'BETA' | 'PAID';
   };
@@ -422,7 +425,19 @@ export default function SettingsPage() {
             <h2 style={{ fontSize: '1.125rem', fontWeight: 700 }}>{t('settings.hBilling')}</h2>
           </div>
 
-          {billingStatus?.platformMode === 'BETA' ? (
+          {billingStatus?.platformMode !== 'BETA' && billingStatus?.isFreeAccess && !billingStatus.isSubscribed ? (
+            <div style={{ background: 'rgba(168, 85, 247, 0.06)', border: '1px solid #a855f7', padding: 24, borderRadius: 'var(--radius)', maxWidth: 420 }}>
+              <span className="pill" style={{ fontSize: '0.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, background: '#a855f7', color: '#fff' }}>
+                <Sparkles size={12} /> {t('billing.freeBadge')}
+              </span>
+              <p style={{ marginTop: 14, fontSize: '1.125rem', fontWeight: 700 }}>{t('billing.freeTitle')}</p>
+              <p style={{ marginTop: 8, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                {billingStatus.freeAccessUntil
+                  ? t('billing.freeUntil').replace('{d}', new Date(billingStatus.freeAccessUntil).toLocaleDateString())
+                  : t('billing.freeForever')}
+              </p>
+            </div>
+          ) : billingStatus?.platformMode === 'BETA' ? (
             <div style={{ background: 'rgba(168, 85, 247, 0.06)', border: '1px solid #a855f7', padding: 24, borderRadius: 'var(--radius)', maxWidth: 420 }}>
               <span className="pill" style={{ fontSize: '0.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, background: '#a855f7', color: '#fff' }}>
                 <Sparkles size={12} /> {t('billing.betaBadge')}
