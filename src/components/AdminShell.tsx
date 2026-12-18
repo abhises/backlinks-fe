@@ -91,6 +91,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       setNewClientCount(prev => prev + 1);
       setClientToast({ id: Date.now(), text: `New client joined: ${c.name || c.email} (${c.email})`, href: '/admin/users' });
     });
+    socket.on('login_without_card', (c: { name?: string; email: string }) => {
+      setNewClientCount(prev => prev + 1);
+      setClientToast({ id: Date.now(), text: `${c.name || c.email} logged in but hasn't added a card 🔒`, href: '/admin/users' });
+    });
     socket.on('card_added', (c: { name?: string; email: string }) => {
       setCardAddedCount(prev => prev + 1);
       setClientToast({ id: Date.now(), text: `${c.name || c.email} added payment details 💳`, href: '/admin/subscriptions' });
