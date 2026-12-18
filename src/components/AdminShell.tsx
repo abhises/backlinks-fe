@@ -7,7 +7,7 @@ import { io } from 'socket.io-client';
 import api from '@/lib/api';
 import {
   Shield, LayoutDashboard, Settings, Bell,
-  LogOut, Sun, Moon, Palette, Menu, X, Globe, Link2, CreditCard, LifeBuoy, MessageSquare, Newspaper, Receipt
+  LogOut, Sun, Moon, Palette, Menu, X, Globe, Link2, CreditCard, LifeBuoy, MessageSquare, Newspaper, Receipt, UserPlus
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -37,13 +37,22 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openTicketCount, setOpenTicketCount] = useState(0);
   const [newFeedbackCount, setNewFeedbackCount] = useState(0);
+  const [newClientCount, setNewClientCount] = useState(0);
+  const [cardAddedCount, setCardAddedCount] = useState(0);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
+  const [clientToast, setClientToast] = useState<{ id: number; text: string; href: string } | null>(null);
 
   useEffect(() => {
-    if (pathname === '/admin/feedback') {
-      setNewFeedbackCount(0);
-    }
+    if (pathname === '/admin/feedback') setNewFeedbackCount(0);
+    if (pathname === '/admin/users') setNewClientCount(0);
+    if (pathname === '/admin/subscriptions') setCardAddedCount(0);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!clientToast) return;
+    const timer = setTimeout(() => setClientToast(null), 8000);
+    return () => clearTimeout(timer);
+  }, [clientToast]);
 
   useEffect(() => {
     const saved = (localStorage.getItem('bl_theme') as Theme) || 'dark';
@@ -77,6 +86,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     });
     socket.on('new_feedback', () => {
       setNewFeedbackCount(prev => prev + 1);
+    });
+    socket.on('new_client', (c: { name?: string; email: string }) => {
+      setNewClientCount(prev => prev + 1);
+      setClientToast({ id: Date.now(), text: `New client joined: ${c.name || c.email} (${c.email})`, href: '/admin/users' });
+    });
+    socket.on('card_added', (c: { name?: string; email: string }) => {
+      setCardAddedCount(prev => prev + 1);
+      setClientToast({ id: Date.now(), text: `${c.name || c.email} added payment details 💳`, href: '/admin/subscriptions' });
     });
 
     return () => {
@@ -262,7 +279,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', height: 36, width: 36, padding: 0, borderRadius: 'var(--radius-sm)' }}
               >
                 <Bell size={16} />
-                {(openTicketCount > 0 || newFeedbackCount > 0) && (
+                {(openTicketCount + newFeedbackCount + newClientCount + cardAddedCount) > 0 && (
                   <span style={{
                     position: 'absolute', top: -4, right: -4,
                     background: 'var(--red)', color: '#fff',
@@ -271,7 +288,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     padding: '0 3px',
                   }}>
-                    {(openTicketCount + newFeedbackCount) > 99 ? '99+' : (openTicketCount + newFeedbackCount)}
+                    {(openTicketCount + newFeedbackCount + newClientCount + cardAddedCount) > 99 ? '99+' : (openTicketCount + newFeedbackCount + newClientCount + cardAddedCount)}
                   </span>
                 )}
               </button>
@@ -304,13 +321,37 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                       onClick={() => { router.push('/admin/feedback'); setNotifDropdownOpen(false); }}
                       style={{ 
                         width: '100%', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        background: 'transparent', border: 'none', cursor: 'pointer',
+                        background: 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
                         fontSize: '0.9rem', color: 'var(--text-primary)', textAlign: 'left'
                       }}
                       className="nav-item"
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><MessageSquare size={16} /> Feedback</div>
                       {newFeedbackCount > 0 && <span style={{ background: 'var(--accent)', color: '#fff', fontSize: '0.75rem', fontWeight: 700, padding: '2px 6px', borderRadius: 10 }}>{newFeedbackCount}</span>}
+                    </button>
+                    <button 
+                      onClick={() => { router.push('/admin/users'); setNotifDropdownOpen(false); }}
+                      style={{ 
+                        width: '100%', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        background: 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
+                        fontSize: '0.9rem', color: 'var(--text-primary)', textAlign: 'left'
+                      }}
+                      className="nav-item"
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><UserPlus size={16} /> New Clients</div>
+                      {newClientCount > 0 && <span style={{ background: 'var(--green)', color: '#fff', fontSize: '0.75rem', fontWeight: 700, padding: '2px 6px', borderRadius: 10 }}>{newClientCount}</span>}
+                    </button>
+                    <button 
+                      onClick={() => { router.push('/admin/subscriptions'); setNotifDropdownOpen(false); }}
+                      style={{ 
+                        width: '100%', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        background: 'transparent', border: 'none', cursor: 'pointer',
+                        fontSize: '0.9rem', color: 'var(--text-primary)', textAlign: 'left'
+                      }}
+                      className="nav-item"
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><CreditCard size={16} /> Cards Added</div>
+                      {cardAddedCount > 0 && <span style={{ background: 'var(--accent)', color: '#fff', fontSize: '0.75rem', fontWeight: 700, padding: '2px 6px', borderRadius: 10 }}>{cardAddedCount}</span>}
                     </button>
                   </div>
                 </>
@@ -328,6 +369,30 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             </button>
           </div>
         </header>
+
+        {clientToast && (
+          <div
+            key={clientToast.id}
+            role="status"
+            onClick={() => { router.push(clientToast.href); setClientToast(null); }}
+            style={{
+              position: 'fixed', bottom: 24, right: 24, zIndex: 200, cursor: 'pointer',
+              background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border)',
+              borderLeft: '4px solid var(--green)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)',
+              padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 380, fontSize: '0.9rem',
+            }}
+          >
+            <UserPlus size={18} color="var(--green)" style={{ flexShrink: 0 }} />
+            <span style={{ flex: 1 }}>{clientToast.text}</span>
+            <button
+              aria-label="Dismiss"
+              onClick={e => { e.stopPropagation(); setClientToast(null); }}
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, display: 'flex' }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         {/* Content Wrapper */}
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
