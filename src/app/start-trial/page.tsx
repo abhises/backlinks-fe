@@ -14,16 +14,37 @@ const apiError = (err: unknown) => (err as AxiosError<{ error?: string }>)?.resp
 // session, then send the user on to onboarding or the app.
 export default function StartTrialPage() {
   const { t } = useLanguage();
-  const { user, workspace, loading: authLoading, logout } = useAuth();
+  const { user, workspace, loading: authLoading, logout, refreshWorkspace } = useAuth();
   const router = useRouter();
   const [trialDays, setTrialDays] = useState(7);
   const [checking, setChecking] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Email-only signups choose their password here, after the card.
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [password, setPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
   const handled = useRef(false);
 
-  const goOn = () => router.replace(workspace ? '/inbox' : '/onboarding');
+  const goOn = () => {
+    if (user?.passwordSetupPending) { setNeedsPassword(true); setChecking(false); return; }
+    router.replace(workspace ? '/inbox' : '/onboarding');
+  };
+
+  const savePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 6) { setError(t('startTrial.pwShort')); return; }
+    setSavingPw(true); setError('');
+    try {
+      await api.post('/api/auth/set-password', { password });
+      const { workspace: ws } = await refreshWorkspace();
+      router.replace(ws ? '/inbox' : '/onboarding');
+    } catch (err) {
+      setError(apiError(err) || t('startTrial.pwShort'));
+      setSavingPw(false);
+    }
+  };
 
   useEffect(() => {
     if (authLoading || handled.current) return;
@@ -89,7 +110,33 @@ export default function StartTrialPage() {
           <span style={{ fontFamily: 'Poppins, sans-serif', fontSize: '1.25rem', fontWeight: 600, color: '#ffffff' }}>SERPsupport</span>
         </div>
 
-        {checking ? (
+        {needsPassword ? (
+          <form onSubmit={savePassword}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: '#ffffff', marginBottom: 10, letterSpacing: '-0.01em', lineHeight: 1.25 }}>
+              {t('startTrial.pwTitle')}
+            </h1>
+            <p style={{ fontSize: '0.95rem', color: '#c5c9c7', lineHeight: 1.5, marginBottom: 22 }}>{t('startTrial.pwDesc')}</p>
+            <label htmlFor="set-password" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#c5c9c7', marginBottom: 8 }}>
+              {t('startTrial.pwLabel')}
+            </label>
+            <input
+              id="set-password" type="password" autoComplete="new-password" autoFocus required minLength={6}
+              value={password} onChange={e => setPassword(e.target.value)} placeholder={t('startTrial.pwPlaceholder')}
+              style={{ width: '100%', height: 44, background: '#2c302e', border: '1px solid #383d3b', borderRadius: 8, padding: '0 14px', color: '#ffffff', fontSize: '0.95rem', marginBottom: 14 }}
+            />
+            {error && <p style={{ color: '#ef4444', fontSize: '0.875rem', fontWeight: 500, marginBottom: 14 }} role="alert">{error}</p>}
+            <button
+              type="submit" disabled={savingPw}
+              style={{
+                width: '100%', height: 44, background: '#419d78', color: '#ffffff', border: 'none', borderRadius: 8,
+                fontWeight: 700, fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                cursor: savingPw ? 'not-allowed' : 'pointer', opacity: savingPw ? 0.7 : 1,
+              }}
+            >
+              {savingPw && <Loader2 size={18} className="animate-spin" />} {t('startTrial.pwSave')}
+            </button>
+          </form>
+        ) : checking ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#c5c9c7', padding: '40px 0' }}>
             <Loader2 size={20} className="animate-spin" /> {t('startTrial.checking')}
           </div>

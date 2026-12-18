@@ -13,7 +13,7 @@ const t = {
   heroH1a: 'Building Links,', heroH1b: 'Made Easy',
   heroSub: 'Find your perfect backlink match. Chat, connect, and approve only the links you want.',
   modalH: 'Create your free account', modalSub: 'Start your 7-day free trial. Set up in under a minute.', workEmail: 'Work email', signUpEmail: 'Sign up with email', or: 'or', haveAccount: 'Already have an account?', close: 'Close',
-  password: 'Password', passwordPlaceholder: 'At least 6 characters', createAccount: 'Create account', creating: 'Creating account…', signupFailed: 'Sign up failed. Please try again.', emailExists: 'An account with this email already exists.',
+  creating: 'Taking you to the card step…', signupFailed: 'Sign up failed. Please try again.', emailExists: 'An account with this email already exists. Please sign in instead.',
   emailPlaceholder: 'you@company.com', signUp: 'Sign up', continueGoogle: 'Continue with Google', googleFailed: 'Google sign in failed. Please try again.',
   ctaPrimary: 'Create account →', ctaDemo: 'Watch demo',
   trust: ['7 day free trial', "Don't pay for backlinks", 'Set up in under a minute'],
@@ -121,17 +121,13 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState('');
   const [signupOpen, setSignupOpen] = useState(false);
-  // Pop-up steps: 'email' asks for the email, 'password' finishes the signup.
-  const [signupStep, setSignupStep] = useState<'email' | 'password'>('email');
-  const [signupPassword, setSignupPassword] = useState('');
   const [signupBusy, setSignupBusy] = useState(false);
   const [signupError, setSignupError] = useState('');
 
   const openSignup = (e?: React.MouseEvent) => {
     e?.preventDefault();
     setMenuOpen(false);
-    setGoogleError(''); setSignupError(''); setSignupPassword('');
-    setSignupStep('email');
+    setGoogleError(''); setSignupError('');
     setSignupOpen(true);
   };
 
@@ -142,7 +138,7 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    setTimeout(() => (document.getElementById('signup-modal-password') || document.getElementById('signup-modal-email'))?.focus(), 0);
+    setTimeout(() => document.getElementById('signup-modal-email')?.focus(), 0);
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; };
   }, [signupOpen]);
 
@@ -150,29 +146,15 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
   // (browsers block popups that open after an await).
   useEffect(() => { if (!user) loadGoogleScript().catch(() => {}); }, [user]);
 
-  // Landing "Sign up" box: open the pop-up at the password step.
-  const onHeroSignup = (e: React.FormEvent) => {
+  // Email-only signup (hero box and pop-up): create the account, then go
+  // straight to the Stripe card page. The password is chosen after the card
+  // (on /start-trial), and a "choose your password" email goes out too.
+  const startEmailSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setGoogleError(''); setSignupError(''); setSignupPassword('');
-    setSignupStep('password');
-    setSignupOpen(true);
-  };
-
-  // Pop-up step 1 → step 2.
-  const onModalEmail = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSignupError('');
-    setSignupStep('password');
-    setTimeout(() => document.getElementById('signup-modal-password')?.focus(), 0);
-  };
-
-  // Pop-up step 2: create the account, then add a card (same as /auth).
-  const onModalCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSignupError(''); setSignupBusy(true);
+    if (signupBusy) return;
+    setSignupError(''); setGoogleError(''); setSignupBusy(true);
     try {
-      await register(signupEmail.trim(), signupPassword);
-      router.replace('/start-trial');
+      await register(signupEmail.trim());
     } catch (err: any) {
       const res = err?.response;
       if (res?.status === 403 && res.data?.targetDomain) {
@@ -181,6 +163,14 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
       }
       setSignupError(res?.status === 409 ? t.emailExists : (res?.data?.error || res?.data?.errors?.[0]?.msg || t.signupFailed));
       setSignupBusy(false);
+      return;
+    }
+    try {
+      const res = await api.post('/api/billing/create-checkout-session');
+      window.location.href = res.data.url;
+    } catch {
+      // Account exists; the card page has its own "Add card" button.
+      router.replace('/start-trial');
     }
   };
 
@@ -271,14 +261,15 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
               </div>
             ) : (
               <div className={s.signupBox}>
-                <form className={s.emailForm} onSubmit={onHeroSignup}>
+                <form className={s.emailForm} onSubmit={startEmailSignup}>
                   <input
                     type="email" required autoComplete="email" aria-label="Email address"
                     placeholder={t.emailPlaceholder} value={signupEmail}
                     onChange={e => setSignupEmail(e.target.value)} className={s.emailInput}
                   />
-                  <button type="submit" className={s.emailBtn}>{t.signUp}</button>
+                  <button type="submit" className={s.emailBtn} disabled={signupBusy}>{signupBusy ? '…' : t.signUp}</button>
                 </form>
+                {signupError && !signupOpen && <p className={s.signupError} role="alert">{signupError}</p>}
                 <button type="button" className={s.googleBtn} onClick={onGoogle} disabled={googleBusy}>
                   <GoogleIcon /> {googleBusy ? '…' : t.continueGoogle}
                 </button>
@@ -582,36 +573,18 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
             <div className={s.modalBrand}>SERPsupport</div>
             <h2 id="signup-modal-title" className={s.modalTitle}>{t.modalH}</h2>
             <p className={s.modalSub}>{t.modalSub}</p>
-            {signupStep === 'email' ? (
-              <form className={s.modalForm} onSubmit={onModalEmail}>
-                <label htmlFor="signup-modal-email" className={s.modalLabel}>{t.workEmail}</label>
-                <input
-                  id="signup-modal-email" type="email" required autoComplete="email"
-                  placeholder={t.emailPlaceholder} value={signupEmail}
-                  onChange={e => setSignupEmail(e.target.value)} className={s.modalInput}
-                />
-                <button type="submit" className={s.modalPrimary}>{t.signUpEmail}</button>
-              </form>
-            ) : (
-              <form className={s.modalForm} onSubmit={onModalCreate}>
-                <label htmlFor="signup-modal-email" className={s.modalLabel}>{t.workEmail}</label>
-                <input
-                  id="signup-modal-email" type="email" required autoComplete="email"
-                  placeholder={t.emailPlaceholder} value={signupEmail}
-                  onChange={e => setSignupEmail(e.target.value)} className={s.modalInput}
-                />
-                <label htmlFor="signup-modal-password" className={s.modalLabel} style={{ marginTop: 18 }}>{t.password}</label>
-                <input
-                  id="signup-modal-password" type="password" required minLength={6} autoComplete="new-password"
-                  placeholder={t.passwordPlaceholder} value={signupPassword}
-                  onChange={e => setSignupPassword(e.target.value)} className={s.modalInput}
-                />
-                {signupError && <p className={s.signupError} role="alert" style={{ marginTop: 12 }}>{signupError}</p>}
-                <button type="submit" className={s.modalPrimary} disabled={signupBusy}>
-                  {signupBusy ? t.creating : t.createAccount}
-                </button>
-              </form>
-            )}
+            <form className={s.modalForm} onSubmit={startEmailSignup}>
+              <label htmlFor="signup-modal-email" className={s.modalLabel}>{t.workEmail}</label>
+              <input
+                id="signup-modal-email" type="email" required autoComplete="email"
+                placeholder={t.emailPlaceholder} value={signupEmail}
+                onChange={e => setSignupEmail(e.target.value)} className={s.modalInput}
+              />
+              {signupError && <p className={s.signupError} role="alert" style={{ marginTop: 12 }}>{signupError}</p>}
+              <button type="submit" className={s.modalPrimary} disabled={signupBusy}>
+                {signupBusy ? t.creating : t.signUpEmail}
+              </button>
+            </form>
             <div className={s.modalOr}><span>{t.or}</span></div>
             <button type="button" className={s.googleBtn} onClick={onGoogle} disabled={googleBusy}>
               <GoogleIcon /> {googleBusy ? '…' : t.continueGoogle}

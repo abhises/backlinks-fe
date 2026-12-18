@@ -8,6 +8,8 @@ interface User {
   email: string;
   role: string;
   language?: string;
+  // Signed up with only an email: still has to choose a password.
+  passwordSetupPending?: boolean;
 }
 
 const getSubdomainLanguage = () => {
@@ -34,7 +36,7 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<any>;
-  register: (email: string, password: string, name?: string) => Promise<void>;
+  register: (email: string, password?: string, name?: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<any>;
   loginWithGoogleToken: (accessToken: string) => Promise<any>;
   logout: (redirectUrlOrEvent?: string | any) => void;
@@ -78,9 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return await refreshWorkspace();
   };
 
-  const register = async (email: string, password: string, name?: string) => {
+  // Without a password: email-only signup (card first, password chosen after).
+  const register = async (email: string, password?: string, name?: string) => {
     const language = getSubdomainLanguage();
-    const res = await api.post('/api/auth/register', { name: name || email.split('@')[0], email, password, language });
+    const res = await api.post('/api/auth/register', { name: name || email.split('@')[0], email, ...(password ? { password } : {}), language });
     const { user: u } = res.data;
     setToken('secure_cookie');
     setUser(u);

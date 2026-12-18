@@ -110,6 +110,7 @@
   background: var(--blue); padding: 14px 26px; border-radius: 9px;
 }
 .emailBtn:hover { background: var(--blue-dark); }
+.emailBtn:disabled { opacity: .7; cursor: wait; }
 .googleBtn {
   display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; cursor: pointer;
   font: inherit; font-size: 18px; font-weight: 600; color: var(--ink); background: #fff;
