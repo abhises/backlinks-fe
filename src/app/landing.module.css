@@ -325,6 +325,8 @@
 .modal .modalFoot { margin-top: 28px; text-align: center; font-size: 17px; color: var(--muted); }
 .modalFoot a { color: var(--blue); font-weight: 600; }
 .modalFoot a:hover { text-decoration: underline; }
+.modal .modalLegal { margin-top: 14px; text-align: center; font-size: 13px; color: var(--muted); }
+.modalLegal a { color: inherit; text-decoration: underline; }
 @keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalPop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (max-width: 560px) {

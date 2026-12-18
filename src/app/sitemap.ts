@@ -10,6 +10,8 @@ const publicRoutes: { path: string; priority: number }[] = [
   { path: '/auth', priority: 0.5 },
   { path: '/signup', priority: 0.5 },
   { path: '/blog', priority: 0.8 },
+  { path: '/privacy', priority: 0.3 },
+  { path: '/terms', priority: 0.3 },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

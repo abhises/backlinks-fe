@@ -13,6 +13,7 @@ const t = {
   heroH1a: 'Building Links,', heroH1b: 'Made Easy',
   heroSub: 'Find your perfect backlink match. Chat, connect, and approve only the links you want.',
   modalH: 'Create your free account', modalSub: 'Start your 7-day free trial. Set up in under a minute.', workEmail: 'Work email', signUpEmail: 'Sign up with email', or: 'or', haveAccount: 'Already have an account?', close: 'Close',
+  legalPre: 'By signing up, you agree to our', legalTerms: 'Terms', legalAnd: 'and', legalPrivacy: 'Privacy Policy',
   creating: 'Taking you to the card step…', signupFailed: 'Sign up failed. Please try again.', emailExists: 'An account with this email already exists. Please sign in instead.',
   emailPlaceholder: 'you@company.com', signUp: 'Sign up', continueGoogle: 'Continue with Google', googleFailed: 'Google sign in failed. Please try again.',
   ctaPrimary: 'Create account →', ctaDemo: 'Watch demo',
@@ -561,6 +562,8 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
             <a href="#pricing">{t.navPricing}</a>
             <a href="#faq">{t.navFaq}</a>
             <Link href="/blog">Blog</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy Policy</Link>
             <a href="mailto:info@serpsupport.com">info@serpsupport.com</a>
           </nav>
           <span>© {new Date().getFullYear()} SERPsupport</span>
@@ -592,6 +595,9 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
             {googleError && <p className={s.signupError} role="alert">{googleError}</p>}
             <p className={s.modalFoot}>
               {t.haveAccount} <Link href="/auth?mode=login">{t.signIn}</Link>
+            </p>
+            <p className={s.modalLegal}>
+              {t.legalPre} <Link href="/terms" target="_blank">{t.legalTerms}</Link> {t.legalAnd} <Link href="/privacy" target="_blank">{t.legalPrivacy}</Link>.
             </p>
           </div>
         </div>
