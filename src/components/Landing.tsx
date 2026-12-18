@@ -1,6 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import api from '@/lib/api';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import s from '@/app/landing.module.css';
@@ -9,7 +11,10 @@ const t = {
   navFeatures: 'Features', navHow: 'How it works', navPricing: 'Pricing', navFaq: 'FAQ',
   signIn: 'Sign in', getStarted: 'Get started for free', dashboard: 'Go to dashboard',
   heroH1a: 'Building Links,', heroH1b: 'Made Easy',
-  heroSub: 'SERPsupport is the ultimate platform for building connections between websites. Use our chat functionality to discuss the type of backlinks and outlinks. Easily approve or reject connections, ensuring high-quality links.',
+  heroSub: 'Find your perfect backlink match. Chat, connect, and approve only the links you want.',
+  modalH: 'Create your free account', modalSub: 'Start your 7-day free trial. Set up in under a minute.', workEmail: 'Work email', signUpEmail: 'Sign up with email', or: 'or', haveAccount: 'Already have an account?', close: 'Close',
+  password: 'Password', passwordPlaceholder: 'At least 6 characters', createAccount: 'Create account', creating: 'Creating account…', signupFailed: 'Sign up failed. Please try again.', emailExists: 'An account with this email already exists.',
+  emailPlaceholder: 'you@company.com', signUp: 'Sign up', continueGoogle: 'Continue with Google', googleFailed: 'Google sign in failed. Please try again.',
   ctaPrimary: 'Create account →', ctaDemo: 'Watch demo',
   trust: ['7 day free trial', "Don't pay for backlinks", 'Set up in under a minute'],
   mockTitle: 'Connection requests', pending: 'pending', reject: 'Reject', approve: 'Approve',
@@ -82,8 +87,138 @@ const FAQS = [
 
 type ReqState = 'pending' | 'approved' | 'rejected';
 
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '1036829497479-placeholder.apps.googleusercontent.com';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Loads Google Identity Services once (the /auth page may already have).
+const loadGoogleScript = () => new Promise<any>((resolve, reject) => {
+  const w = window as any;
+  if (w.google?.accounts?.oauth2) return resolve(w.google);
+  let tag = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+  if (!tag) {
+    tag = document.createElement('script');
+    tag.src = 'https://accounts.google.com/gsi/client';
+    tag.async = true;
+    document.head.appendChild(tag);
+  }
+  tag.addEventListener('load', () => resolve(w.google));
+  tag.addEventListener('error', reject);
+});
+
+const GoogleIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+  </svg>
+);
+
 export default function Landing({ fontClassName }: { fontClassName: string }) {
-  const { user } = useAuth();
+  const { user, loginWithGoogleToken, register } = useAuth();
+  const router = useRouter();
+  const [signupEmail, setSignupEmail] = useState('');
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState('');
+  const [signupOpen, setSignupOpen] = useState(false);
+  // Pop-up steps: 'email' asks for the email, 'password' finishes the signup.
+  const [signupStep, setSignupStep] = useState<'email' | 'password'>('email');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupBusy, setSignupBusy] = useState(false);
+  const [signupError, setSignupError] = useState('');
+
+  const openSignup = (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    setMenuOpen(false);
+    setGoogleError(''); setSignupError(''); setSignupPassword('');
+    setSignupStep('email');
+    setSignupOpen(true);
+  };
+
+  // Pop-up: Esc closes it, the page behind doesn't scroll, email gets focus.
+  useEffect(() => {
+    if (!signupOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSignupOpen(false); };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => (document.getElementById('signup-modal-password') || document.getElementById('signup-modal-email'))?.focus(), 0);
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; };
+  }, [signupOpen]);
+
+  // Warm up the Google script so the popup opens straight from the click
+  // (browsers block popups that open after an await).
+  useEffect(() => { if (!user) loadGoogleScript().catch(() => {}); }, [user]);
+
+  // Landing "Sign up" box: open the pop-up at the password step.
+  const onHeroSignup = (e: React.FormEvent) => {
+    e.preventDefault();
+    setGoogleError(''); setSignupError(''); setSignupPassword('');
+    setSignupStep('password');
+    setSignupOpen(true);
+  };
+
+  // Pop-up step 1 → step 2.
+  const onModalEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSignupError('');
+    setSignupStep('password');
+    setTimeout(() => document.getElementById('signup-modal-password')?.focus(), 0);
+  };
+
+  // Pop-up step 2: create the account, then add a card (same as /auth).
+  const onModalCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSignupError(''); setSignupBusy(true);
+    try {
+      await register(signupEmail.trim(), signupPassword);
+      router.replace('/start-trial');
+    } catch (err: any) {
+      const res = err?.response;
+      if (res?.status === 403 && res.data?.targetDomain) {
+        window.location.href = `https://${res.data.targetDomain}/auth?mode=register`;
+        return;
+      }
+      setSignupError(res?.status === 409 ? t.emailExists : (res?.data?.error || res?.data?.errors?.[0]?.msg || t.signupFailed));
+      setSignupBusy(false);
+    }
+  };
+
+  // Same routing as the /auth page after a Google sign-in.
+  const afterGoogle = async (accessToken: string) => {
+    setGoogleBusy(true); setGoogleError('');
+    try {
+      const { user: u, workspace: ws } = await loginWithGoogleToken(accessToken);
+      if (u?.role === 'ADMIN') { router.replace('/admin/dashboard'); return; }
+      try {
+        const res = await api.get('/api/billing/status');
+        if (res.data.needsCard) { router.replace('/start-trial'); return; }
+      } catch { /* AppShell re-checks access */ }
+      router.replace(ws ? '/inbox' : '/onboarding');
+    } catch (err: any) {
+      const target = err?.response?.data?.targetDomain;
+      if (err?.response?.status === 403 && target) {
+        window.location.href = `https://${target}/auth?mode=login`;
+        return;
+      }
+      setGoogleError(err?.response?.data?.error || t.googleFailed);
+      setGoogleBusy(false);
+    }
+  };
+
+  const onGoogle = () => {
+    setGoogleError('');
+    const g = (window as any).google;
+    if (!g?.accounts?.oauth2) { router.push('/auth?mode=register'); return; }
+    g.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: 'openid email profile',
+      callback: (r: any) => {
+        if (r?.access_token) afterGoogle(r.access_token);
+        else if (r?.error) setGoogleError(t.googleFailed);
+      },
+    }).requestAccessToken();
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const [annual, setAnnual] = useState(true);
   const [faqOpen, setFaqOpen] = useState(0);
@@ -104,7 +239,7 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
   ) : (
     <>
       <Link href="/auth?mode=login" className={s.signIn}>{t.signIn}</Link>
-      <Link href="/auth?mode=register" className={s.getStarted}>{t.getStarted}</Link>
+      <a href="/auth?mode=register" className={s.getStarted} onClick={openSignup}>{t.getStarted}</a>
     </>
   );
   const signupHref = user ? '/inbox' : '/auth?mode=register';
@@ -130,10 +265,26 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
           <div className={s.heroCopy}>
             <h1 className={s.h1}>{t.heroH1a} <span>{t.heroH1b}</span></h1>
             <p className={s.heroSub}>{t.heroSub}</p>
-            <div className={s.ctaRow}>
-              <Link href={signupHref} className={s.ctaPrimary}>{t.ctaPrimary}</Link>
-              <a href="#demo" className={s.ctaGhost}><span className={s.play} />{t.ctaDemo}</a>
-            </div>
+            {user ? (
+              <div className={s.ctaRow}>
+                <Link href={signupHref} className={s.ctaPrimary}>{t.dashboard} →</Link>
+              </div>
+            ) : (
+              <div className={s.signupBox}>
+                <form className={s.emailForm} onSubmit={onHeroSignup}>
+                  <input
+                    type="email" required autoComplete="email" aria-label="Email address"
+                    placeholder={t.emailPlaceholder} value={signupEmail}
+                    onChange={e => setSignupEmail(e.target.value)} className={s.emailInput}
+                  />
+                  <button type="submit" className={s.emailBtn}>{t.signUp}</button>
+                </form>
+                <button type="button" className={s.googleBtn} onClick={onGoogle} disabled={googleBusy}>
+                  <GoogleIcon /> {googleBusy ? '…' : t.continueGoogle}
+                </button>
+                {googleError && <p className={s.signupError} role="alert">{googleError}</p>}
+              </div>
+            )}
             <div className={s.trust}>{t.trust.map(x => <span key={x}>✓ {x}</span>)}</div>
           </div>
 
@@ -263,7 +414,7 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
               <span className={s.eyebrow}>{t.howEyebrow}</span>
               <h2 className={s.h2}>{t.howH2}</h2>
             </div>
-            <Link href={signupHref} className={s.btnLight}>{t.howCta}</Link>
+            <Link href={signupHref} onClick={user ? undefined : openSignup} className={s.btnLight}>{t.howCta}</Link>
           </div>
           <div className={s.steps}>
             {STEPS.map(([h, p], i) => (
@@ -367,7 +518,7 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
               <div className={s.priceRow}><span className={s.price}>{annual ? '$19' : '$24'}</span><span className={s.perMonth}>{t.perMonth}</span></div>
               <span className={s.billed}>{annual ? 'Billed yearly at $228 (save $60)' : 'Billed monthly. Cancel anytime.'}</span>
             </div>
-            <Link href={signupHref} className={s.planCta}>{t.trialCta}</Link>
+            <Link href={signupHref} onClick={user ? undefined : openSignup} className={s.planCta}>{t.trialCta}</Link>
             <div className={s.planList}>{PLAN.map(x => <span key={x}>✓ {x}</span>)}</div>
           </div>
         </div>
@@ -405,7 +556,7 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
           <h2>{t.finalH2}</h2>
           <p>{t.finalSub}</p>
           <div className={s.finalBtns}>
-            <Link href={signupHref} className={s.btnLight}>{t.ctaPrimary}</Link>
+            <Link href={signupHref} onClick={user ? undefined : openSignup} className={s.btnLight}>{t.ctaPrimary}</Link>
             <a href="mailto:info@serpsupport.com" className={s.btnOutline}>{t.talk}</a>
           </div>
         </div>
@@ -424,6 +575,54 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
           <span>© {new Date().getFullYear()} SERPsupport</span>
         </div>
       </footer>
+      {signupOpen && !user && (
+        <div className={s.modalBackdrop} onClick={() => setSignupOpen(false)}>
+          <div className={s.modal} role="dialog" aria-modal="true" aria-labelledby="signup-modal-title" onClick={e => e.stopPropagation()}>
+            <button type="button" className={s.modalClose} onClick={() => setSignupOpen(false)} aria-label={t.close}><X size={20} /></button>
+            <div className={s.modalBrand}>SERPsupport</div>
+            <h2 id="signup-modal-title" className={s.modalTitle}>{t.modalH}</h2>
+            <p className={s.modalSub}>{t.modalSub}</p>
+            {signupStep === 'email' ? (
+              <form className={s.modalForm} onSubmit={onModalEmail}>
+                <label htmlFor="signup-modal-email" className={s.modalLabel}>{t.workEmail}</label>
+                <input
+                  id="signup-modal-email" type="email" required autoComplete="email"
+                  placeholder={t.emailPlaceholder} value={signupEmail}
+                  onChange={e => setSignupEmail(e.target.value)} className={s.modalInput}
+                />
+                <button type="submit" className={s.modalPrimary}>{t.signUpEmail}</button>
+              </form>
+            ) : (
+              <form className={s.modalForm} onSubmit={onModalCreate}>
+                <label htmlFor="signup-modal-email" className={s.modalLabel}>{t.workEmail}</label>
+                <input
+                  id="signup-modal-email" type="email" required autoComplete="email"
+                  placeholder={t.emailPlaceholder} value={signupEmail}
+                  onChange={e => setSignupEmail(e.target.value)} className={s.modalInput}
+                />
+                <label htmlFor="signup-modal-password" className={s.modalLabel} style={{ marginTop: 18 }}>{t.password}</label>
+                <input
+                  id="signup-modal-password" type="password" required minLength={6} autoComplete="new-password"
+                  placeholder={t.passwordPlaceholder} value={signupPassword}
+                  onChange={e => setSignupPassword(e.target.value)} className={s.modalInput}
+                />
+                {signupError && <p className={s.signupError} role="alert" style={{ marginTop: 12 }}>{signupError}</p>}
+                <button type="submit" className={s.modalPrimary} disabled={signupBusy}>
+                  {signupBusy ? t.creating : t.createAccount}
+                </button>
+              </form>
+            )}
+            <div className={s.modalOr}><span>{t.or}</span></div>
+            <button type="button" className={s.googleBtn} onClick={onGoogle} disabled={googleBusy}>
+              <GoogleIcon /> {googleBusy ? '…' : t.continueGoogle}
+            </button>
+            {googleError && <p className={s.signupError} role="alert">{googleError}</p>}
+            <p className={s.modalFoot}>
+              {t.haveAccount} <Link href="/auth?mode=login">{t.signIn}</Link>
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

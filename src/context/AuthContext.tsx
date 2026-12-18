@@ -36,6 +36,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<any>;
   register: (email: string, password: string, name?: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<any>;
+  loginWithGoogleToken: (accessToken: string) => Promise<any>;
   logout: (redirectUrlOrEvent?: string | any) => void;
   setWorkspace: (ws: Workspace) => void;
   refreshWorkspace: () => Promise<any>;
@@ -97,6 +98,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return await refreshWorkspace();
   };
 
+  // Same as loginWithGoogle, for the custom "Continue with Google" button,
+  // which gets an OAuth access token instead of an ID token.
+  const loginWithGoogleToken = async (accessToken: string) => {
+    const language = getSubdomainLanguage();
+    const res = await api.post('/api/auth/google', { accessToken, language });
+    const { user: u } = res.data;
+    setToken('secure_cookie');
+    setUser(u);
+    return await refreshWorkspace();
+  };
+
   const updateUserLanguage = async (lang: string) => {
     const res = await api.patch('/api/auth/language', { language: lang });
     const { user: u } = res.data;
@@ -122,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, workspace, token, loading, login, register, loginWithGoogle, logout, setWorkspace, refreshWorkspace, updateUserLanguage }}>
+    <AuthContext.Provider value={{ user, workspace, token, loading, login, register, loginWithGoogle, loginWithGoogleToken, logout, setWorkspace, refreshWorkspace, updateUserLanguage }}>
       {children}
     </AuthContext.Provider>
   );

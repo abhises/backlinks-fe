@@ -130,6 +130,12 @@ export default function AuthPage() {
       if (m === 'register' || m === 'login' || m === 'forgot') {
         setMode(m as any);
       }
+      // Email typed into the landing page signup box.
+      const prefill = params.get('email');
+      if (prefill && prefill.length <= 254) {
+        setEmail(prefill);
+        setTimeout(() => document.querySelector<HTMLInputElement>('input[type="password"]')?.focus(), 0);
+      }
     }
   }, []);
 
