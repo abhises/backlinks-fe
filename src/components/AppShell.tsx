@@ -122,8 +122,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     if (loading) return;
     if (!user) { router.replace('/auth'); return; }
     if (user.role === 'ADMIN') { router.replace('/admin/dashboard'); return; }
-    if (!workspace) { router.replace('/onboarding'); return; }
-  }, [user, workspace, loading, router]);
+    // No website yet: Settings → Website profile is where it gets created.
+    if (!workspace && pathname !== '/settings') { router.replace('/settings'); return; }
+  }, [user, workspace, loading, router, pathname]);
 
   // Shown once, right after a fresh signup's workspace setup completes and
   // lands here (the flag is set by AuthContext.register()). Guarded by a ref
@@ -400,7 +401,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     changeTheme(nextTheme[theme]);
   };
 
-  if (loading || !user || !workspace) return null;
+  if (loading || !user || (!workspace && pathname !== '/settings')) return null;
 
   return (
     <div className="app-shell">

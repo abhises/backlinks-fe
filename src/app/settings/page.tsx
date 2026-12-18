@@ -9,6 +9,7 @@ import {
   Sparkles, ExternalLink, type LucideIcon
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { CATEGORIES } from '@/lib/categories';
 
 type TeamMember = {
   id: string;
@@ -26,7 +27,7 @@ const INITIAL_TEAM: TeamMember[] = [
 
 export default function SettingsPage() {
   const { t } = useLanguage();
-  const { workspace, user, setWorkspace } = useAuth();
+  const { workspace, user, setWorkspace, refreshWorkspace } = useAuth();
   
   const FAQS = [
     { q: t('settings.faq1Q'), a: t('settings.faq1A') },
@@ -34,10 +35,15 @@ export default function SettingsPage() {
     { q: t('settings.faq3Q'), a: t('settings.faq3A') }
   ];
   
-  // Website profile state
-  const [siteName, setSiteName] = useState(workspace?.websiteName || '');
+  // Website profile state. New users land here with no workspace yet:
+  // the first save creates it (and triggers their first match).
+  // Email-only signups get the start of their email as a placeholder name:
+  // treat that as not filled in yet.
+  const realName = (u?: { name?: string; email?: string } | null) =>
+    u?.name && u.name !== u.email?.split('@')[0] ? u.name : '';
+  const [profileName, setProfileName] = useState(realName(user));
   const [siteDomain, setSiteDomain] = useState(workspace?.domain || '');
-  const [category, setCategory] = useState(workspace?.niche || 'Tech & Software');
+  const [category, setCategory] = useState(workspace?.niche || '');
   const [description, setDescription] = useState(workspace?.description || '');
   const [saveLoading, setSaveLoading] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -45,25 +51,44 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (workspace) {
-      setSiteName(workspace.websiteName || '');
       setSiteDomain(workspace.domain || '');
       if (workspace.niche) setCategory(workspace.niche);
       setDescription(workspace.description || '');
     }
   }, [workspace]);
 
-  const handleSaveWebsite = async () => {
-    setSaveLoading(true);
+  useEffect(() => { if (!profileName) setProfileName(realName(user)); }, [user?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cleanDomain = siteDomain.toLowerCase().trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const profileFields = [profileName.trim(), user?.email || '', cleanDomain, category, description.trim()];
+  const filledCount = profileFields.filter(Boolean).length;
+  const profileComplete = !!workspace && filledCount === profileFields.length;
+  // Old values not in today's list (e.g. "Business & Finance") stay selectable.
+  const categoryOptions: string[] = category && !(CATEGORIES as readonly string[]).includes(category) ? [category, ...CATEGORIES] : [...CATEGORIES];
+
+  const handleSaveWebsite = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setSaveSuccess(false);
     setSaveError(null);
+    if (!profileName.trim() || !cleanDomain || !category || !description.trim()) {
+      setSaveError(t('settings.fillRequired'));
+      return;
+    }
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(cleanDomain)) {
+      setSaveError(t('settings.invalidDomain'));
+      return;
+    }
+    setSaveLoading(true);
     try {
-      const res = await api.patch('/api/workspaces/mine', {
-        domain: siteDomain,
-        websiteName: siteName,
-        description,
-        niche: category
-      });
+      if (profileName.trim() !== user?.name) {
+        await api.patch('/api/auth/profile', { name: profileName.trim() });
+      }
+      const isNew = !workspace;
+      const res = isNew
+        ? await api.post('/api/workspaces', { domain: cleanDomain, websiteName: cleanDomain, description: description.trim(), niche: category })
+        : await api.patch('/api/workspaces/mine', { domain: cleanDomain, description: description.trim(), niche: category });
       setWorkspace(res.data.workspace);
+      await refreshWorkspace();
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err: any) {
@@ -257,6 +282,13 @@ export default function SettingsPage() {
           .settings-content .btn-outline:hover {
             background: var(--bg-hover) !important;
           }
+          .settings-content .btn.pf-save:not(.btn-outline) { background: #2F6BFF !important; border-color: #2F6BFF !important; padding: 10px 22px; font-size: 0.95rem; }
+          .settings-content .btn.pf-save:not(.btn-outline):hover { background: #1E4FD1 !important; border-color: #1E4FD1 !important; }
+          .pf-input { width: 100%; height: 46px; font-size: 0.95rem; padding: 0 14px; }
+          .pf-input[readonly] { opacity: 1; cursor: default; }
+          .pf-empty { border-color: rgba(47,107,255,0.55) !important; background: rgba(47,107,255,0.04) !important; }
+          .pf-badge { font-family: monospace; font-size: 0.72rem; color: #2F6BFF; background: rgba(47,107,255,0.08); padding: 2px 8px; border-radius: 4px; }
+          .pf-badge-ok { color: #15803D; background: rgba(21,128,61,0.08); }
         `}</style>
         
         {/* Header */}
@@ -271,51 +303,86 @@ export default function SettingsPage() {
             <Globe size={18} color="var(--accent)" />
             <h2 style={{ fontSize: '1.125rem', fontWeight: 700 }}>{t('settings.hProfile')}</h2>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 600 }}>
-            <div className="input-group">
-              <label className="input-label">{t('settings.websiteName')}</label>
-              <input type="text" value={siteName} onChange={e => setSiteName(e.target.value)} className="input-field" placeholder="My SEO Site" />
+          {!profileComplete && (
+            <div style={{ maxWidth: 760, background: 'rgba(47,107,255,0.06)', border: '1px solid rgba(47,107,255,0.25)', borderRadius: 12, padding: '18px 22px', marginBottom: 24 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>{t('settings.welcomeTitle')}</strong>
+                <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', color: '#2F6BFF' }}>
+                  {t('settings.filledOf').replace('{n}', String(filledCount)).replace('{total}', String(profileFields.length))}
+                </span>
+              </div>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '8px 0 14px 0' }}>{t('settings.welcomeDesc')}</p>
+              <div style={{ height: 4, background: 'rgba(47,107,255,0.15)', borderRadius: 4, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${(filledCount / profileFields.length) * 100}%`, background: '#2F6BFF', borderRadius: 4, transition: 'width .2s' }} />
+              </div>
             </div>
-            <div className="input-group">
-              <label className="input-label">{t('settings.websiteUrl')}</label>
-              <input type="text" value={siteDomain} onChange={e => setSiteDomain(e.target.value)} className="input-field" placeholder="example.com" />
+          )}
+
+          <form onSubmit={handleSaveWebsite} style={{ maxWidth: 760 }}>
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>{t('settings.yourProfile')}</h3>
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>{t('settings.yourProfileDesc')}</p>
+              </div>
+
+              {([
+                { id: 'pf-name', label: t('settings.pfName'), value: profileName, set: setProfileName, placeholder: t('settings.pfNamePh') },
+                { id: 'pf-email', label: t('settings.pfEmail'), value: user?.email || '', readOnly: true },
+                { id: 'pf-url', label: t('settings.websiteUrl'), value: siteDomain, set: setSiteDomain, placeholder: t('settings.pfUrlPh') },
+              ] as { id: string; label: string; value: string; set?: (v: string) => void; placeholder?: string; readOnly?: boolean }[]).map(f => (
+                <div key={f.id}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <label htmlFor={f.id} style={{ fontSize: '0.875rem', fontWeight: 600 }}>{f.label}</label>
+                    {f.readOnly
+                      ? <span className="pf-badge pf-badge-ok">✓ {t('settings.fromSignup')}</span>
+                      : <span className="pf-badge">{t('settings.required')}</span>}
+                  </div>
+                  <input
+                    id={f.id} type="text" value={f.value} readOnly={f.readOnly} placeholder={f.placeholder}
+                    onChange={f.set ? e => f.set!(e.target.value) : undefined}
+                    className={`input-field pf-input ${!f.readOnly && !f.value.trim() ? 'pf-empty' : ''}`}
+                  />
+                  {f.readOnly && <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '6px 0 0 0' }}>{t('settings.pfEmailHint')}</p>}
+                </div>
+              ))}
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <label htmlFor="pf-category" style={{ fontSize: '0.875rem', fontWeight: 600 }}>{t('settings.pfCategory')}</label>
+                  <span className="pf-badge">{t('settings.required')}</span>
+                </div>
+                <select id="pf-category" value={category} onChange={e => setCategory(e.target.value)} className={`input-field pf-input ${!category ? 'pf-empty' : ''}`}>
+                  <option value="" disabled>{t('settings.chooseCategory')}</option>
+                  {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <label htmlFor="pf-desc" style={{ fontSize: '0.875rem', fontWeight: 600 }}>{t('settings.pfDesc')}</label>
+                  <span className="pf-badge">{t('settings.required')}</span>
+                </div>
+                <textarea
+                  id="pf-desc" value={description} onChange={e => setDescription(e.target.value)} placeholder={t('settings.pfDescPh')}
+                  className={`input-field pf-input ${!description.trim() ? 'pf-empty' : ''}`} style={{ height: 120, padding: '12px 14px', resize: 'vertical' }}
+                />
+              </div>
             </div>
-            <div className="input-group">
-              <label className="input-label">{t('settings.profileCategory')}</label>
-              <select value={category} onChange={e => setCategory(e.target.value)} className="input-field" style={{ height: 38 }}>
-                <option value="Tech & Software">{t('settings.catTech')}</option>
-                <option value="Health & Medical">{t('settings.catHealth')}</option>
-                <option value="Business & Finance">{t('settings.catBusiness')}</option>
-                <option value="Travel & Leisure">{t('settings.catTravel')}</option>
-                <option value="Other">{t('settings.catOther')}</option>
-              </select>
-            </div>
-            <div className="input-group">
-              <label className="input-label">{t('settings.profileDescLabel')}</label>
-              <textarea value={description} onChange={e => setDescription(e.target.value)} className="input-field" style={{ height: 90, padding: '10px 12px', resize: 'vertical' }} placeholder={t('settings.profileDescPlaceholder')} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button 
-                className="btn btn-primary" 
-                onClick={handleSaveWebsite}
-                disabled={saveLoading}
-                style={{ width: 'fit-content' }}
-              >
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 24, flexWrap: 'wrap' }}>
+              <button type="submit" className="btn btn-primary pf-save" disabled={saveLoading} style={{ width: 'fit-content' }}>
                 {saveLoading ? <Loader2 size={16} className="animate-spin" /> : null}
                 {saveLoading ? t('settings.saving') : t('settings.saveChanges')}
               </button>
-              {saveSuccess && (
-                <span style={{ color: 'var(--green)', fontSize: '0.8125rem', fontWeight: 600 }}>
-                  ✓ {t('settings.success')}
-                </span>
-              )}
-              {saveError && (
-                <span style={{ color: 'var(--red)', fontSize: '0.8125rem', fontWeight: 600 }}>
-                  ⚠️ {saveError}
-                </span>
+              {saveSuccess ? (
+                <span style={{ color: 'var(--green)', fontSize: '0.8125rem', fontWeight: 600 }}>✓ {t('settings.success')}</span>
+              ) : saveError ? (
+                <span style={{ color: 'var(--red)', fontSize: '0.8125rem', fontWeight: 600 }} role="alert">{saveError}</span>
+              ) : (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>{t('settings.changeAnytime')}</span>
               )}
             </div>
-          </div>
+          </form>
         </section>
 
         {/* 2. Account */}

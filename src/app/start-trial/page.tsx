@@ -11,7 +11,7 @@ const apiError = (err: unknown) => (err as AxiosError<{ error?: string }>)?.resp
 
 // Step after sign-up: the free trial only starts once a card is added through
 // Stripe Checkout (like Adplaylist). Stripe redirects back here, we confirm the
-// session, then send the user on to onboarding or the app.
+// session, then send the user on to their profile (Settings) or the app.
 export default function StartTrialPage() {
   const { t } = useLanguage();
   const { user, workspace, loading: authLoading, logout, refreshWorkspace } = useAuth();
@@ -29,7 +29,7 @@ export default function StartTrialPage() {
 
   const goOn = () => {
     if (user?.passwordSetupPending) { setNeedsPassword(true); setChecking(false); return; }
-    router.replace(workspace ? '/inbox' : '/onboarding');
+    router.replace(workspace ? '/inbox' : '/settings');
   };
 
   const savePassword = async (e: React.FormEvent) => {
@@ -39,7 +39,7 @@ export default function StartTrialPage() {
     try {
       await api.post('/api/auth/set-password', { password });
       const { workspace: ws } = await refreshWorkspace();
-      router.replace(ws ? '/inbox' : '/onboarding');
+      router.replace(ws ? '/inbox' : '/settings');
     } catch (err) {
       setError(apiError(err) || t('startTrial.pwShort'));
       setSavingPw(false);

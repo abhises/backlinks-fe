@@ -184,7 +184,7 @@ export default function Landing({ fontClassName }: { fontClassName: string }) {
         const res = await api.get('/api/billing/status');
         if (res.data.needsCard) { router.replace('/start-trial'); return; }
       } catch { /* AppShell re-checks access */ }
-      router.replace(ws ? '/inbox' : '/onboarding');
+      router.replace(ws ? '/inbox' : '/settings');
     } catch (err: any) {
       const target = err?.response?.data?.targetDomain;
       if (err?.response?.status === 403 && target) {

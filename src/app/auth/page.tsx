@@ -47,7 +47,7 @@ export default function AuthPage() {
       const res = await api.get('/api/billing/status');
       if (res.data.needsCard) { router.replace('/start-trial'); return; }
     } catch { /* fall through to the app; AppShell re-checks access */ }
-    router.replace(ws ? '/inbox' : '/onboarding');
+    router.replace(ws ? '/inbox' : '/settings');
   };
 
   useEffect(() => {
